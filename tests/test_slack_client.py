@@ -365,5 +365,61 @@ class TestSlackClient(unittest.TestCase):
             self.assertIn("-0.20%", cvr_field_loss)
             self.assertIn("(※純減)", cvr_field_loss)
 
+    def test_send_weekly_report_video_rankings_with_total_views(self):
+        """動画ランキングのスレッドアタッチメントで累計再生数が正しく併記されること"""
+        summary_data = {
+            "channel_title": "Ch",
+            "start_date": "2026-11-09",
+            "end_date": "2026-11-15",
+            "subscriber_growth": 5,
+            "view_growth": 1000,
+            "like_growth": 20,
+            "current_subscribers": 50,
+            "cvr": 0.50
+        }
+        top_views = [
+            {"title": "動画A", "views": 729, "total_views": 860, "likes": 3, "ctr": 4.27},
+            {"title": "動画B", "views": 500, "total_views": None, "likes": 2, "ctr": 0.0},
+        ]
+        top_likes = [
+            {"title": "動画A", "views": 729, "total_views": 860, "likes": 3, "ctr": 4.27},
+        ]
+        top_ctr = [
+            {"title": "動画A", "views": 729, "total_views": 860, "likes": 3, "impressions": 2000, "ctr": 4.27},
+        ]
+
+        with patch("requests.post") as mock_post:
+            mock_resp = MagicMock()
+            mock_resp.json.return_value = {"ok": True, "ts": "12345.678"}
+            mock_post.return_value = mock_resp
+            self.slack.bot_token = "xoxb-dummy"
+            self.slack.channel = "C12345"
+
+            self.slack.send_weekly_report(
+                summary_data=summary_data,
+                advice_text="アドバイス",
+                top_views_videos=top_views,
+                top_likes_videos=top_likes,
+                top_ctr_videos=top_ctr
+            )
+
+            # 2回目の呼び出し（スレッド送信）の payload を検証
+            self.assertEqual(len(mock_post.call_args_list), 2)
+            thread_payload = mock_post.call_args_list[1][1]["json"]
+            attachments = thread_payload["attachments"]
+
+            # 再生数Top3アタッチメント
+            views_att = [a for a in attachments if "再生数 Top 3" in a.get("title", "")][0]
+            self.assertIn("👁️ +729 (累計 860)", views_att["text"])
+            self.assertIn("👁️ +500", views_att["text"]) # total_views なしのフォールバック
+
+            # いいねTop3アタッチメント
+            likes_att = [a for a in attachments if "いいね数 Top 3" in a.get("title", "")][0]
+            self.assertIn("👁️ +729 (累計 860)", likes_att["text"])
+
+            # CTR Top3アタッチメント
+            ctr_att = [a for a in attachments if "CTR Top 3" in a.get("title", "")][0]
+            self.assertIn("👁️ +729 (累計 860)", ctr_att["text"])
+
 if __name__ == "__main__":
     unittest.main()

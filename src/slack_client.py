@@ -325,6 +325,16 @@ class SlackClient:
             return clean_title[:max_chars] + "..."
         return clean_title
 
+    def _format_video_views(self, views_val, total_views_val=None) -> str:
+        """
+        動画の再生数表示をフォーマットする。
+        直近増分（views_val）と累計再生数（total_views_val）がある場合は併記する。
+        """
+        views_str = f"+{views_val:,}" if views_val > 0 else f"{views_val:,}"
+        if total_views_val is not None:
+            return f"👁️ {views_str} (累計 {total_views_val:,})"
+        return f"👁️ {views_str}"
+
     def _format_duration(self, seconds) -> str:
         """
         秒数を「⏱️ AVD: X分Y秒」形式に変換する。Noneや0以下の場合は「⏱️ AVD: -」を返す。
@@ -617,11 +627,11 @@ class SlackClient:
             lines = []
             for video in top_views_videos[:3]:
                 title = self._format_compact_title(video.get("title", ""))
-                views_val = video.get("views", 0)
+                views_text = self._format_video_views(video.get("views", 0), video.get("total_views"))
                 likes_val = video.get("likes", 0)
                 ctr_val = video.get("ctr", 0.0)
                 ctr_part = f" | 🎯 CTR: {ctr_val:.2f}%" if ctr_val > 0 else ""
-                lines.append(f"• 🎬 *{title}*: 👁️ {views_val:,} | 👍 {likes_val:,}{ctr_part}")
+                lines.append(f"• 🎬 *{title}*: {views_text} | 👍 {likes_val:,}{ctr_part}")
             thread_attachments.append({
                 "title": "🔥 再生数 Top 3 (直近28日間)",
                 "color": "#ff4757",
@@ -634,10 +644,10 @@ class SlackClient:
             for video in top_likes_videos[:3]:
                 title = self._format_compact_title(video.get("title", ""))
                 likes_val = video.get("likes", 0)
-                views_val = video.get("views", 0)
+                views_text = self._format_video_views(video.get("views", 0), video.get("total_views"))
                 ctr_val = video.get("ctr", 0.0)
                 ctr_part = f" | 🎯 CTR: {ctr_val:.2f}%" if ctr_val > 0 else ""
-                lines.append(f"• 🎬 *{title}*: 👍 {likes_val:,} | 👁️ {views_val:,}{ctr_part}")
+                lines.append(f"• 🎬 *{title}*: 👍 {likes_val:,} | {views_text}{ctr_part}")
             thread_attachments.append({
                 "title": "👍 いいね数 Top 3 (直近28日間)",
                 "color": "#2ed573",
@@ -651,8 +661,8 @@ class SlackClient:
                 title = self._format_compact_title(video.get("title", ""))
                 ctr_val = video.get("ctr", 0.0)
                 impr_val = video.get("impressions", 0)
-                views_val = video.get("views", 0)
-                lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,} | 👁️ {views_val:,}")
+                views_text = self._format_video_views(video.get("views", 0), video.get("total_views"))
+                lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,} | {views_text}")
             thread_attachments.append({
                 "title": "🎯 CTR Top 3 (直近28日間)",
                 "color": "#1e90ff",

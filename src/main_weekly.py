@@ -29,12 +29,15 @@ def format_weekly_video_rankings(top_views_videos=None, top_likes_videos=None, t
                 merged[vid] = {
                     "title": clean_title,
                     "views": v.get("views", 0),
+                    "total_views": v.get("total_views"),
                     "likes": v.get("likes", 0),
                     "impressions": v.get("impressions", 0),
                     "ctr": v.get("ctr", 0.0),
                     "ranks": []
                 }
             merged[vid]["ranks"].append(f"{rank_name}{idx}位")
+            if "total_views" in v and v["total_views"] is not None:
+                merged[vid]["total_views"] = v["total_views"]
             if v.get("impressions", 0) > merged[vid]["impressions"]:
                 merged[vid]["impressions"] = v.get("impressions", 0)
             if v.get("ctr", 0.0) > merged[vid]["ctr"]:
@@ -53,7 +56,12 @@ def format_weekly_video_rankings(top_views_videos=None, top_likes_videos=None, t
         else:
             ctr_text = "CTR: 対象外"
         ranks_text = " ".join([f"[{r}]" for r in v["ranks"]])
-        lines.append(f"- {v['title']} | 再生: {v['views']:,}回 | いいね: {v['likes']:,}回 | {ctr_text} | ランク: {ranks_text}")
+        total_views = v.get("total_views")
+        if total_views is not None:
+            views_desc = f"28日再生: +{v['views']:,}回 (累計: {total_views:,}回)"
+        else:
+            views_desc = f"再生: {v['views']:,}回"
+        lines.append(f"- {v['title']} | {views_desc} | いいね: {v['likes']:,}回 | {ctr_text} | ランク: {ranks_text}")
 
     return "\n".join(lines) + "\n"
 

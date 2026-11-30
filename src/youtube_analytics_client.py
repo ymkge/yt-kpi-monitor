@@ -33,24 +33,39 @@ class YouTubeAnalyticsClient:
         self.youtube = build("youtube", "v3", credentials=self.credentials, static_discovery=False)
         self.reporting = build("youtubeReporting", "v1", credentials=self.credentials, static_discovery=False)
 
-    def _get_video_titles(self, video_ids):
+    def _get_video_details(self, video_ids):
         """
-        動画IDリストから動画タイトルのマッピングを取得する。
+        動画IDリストから動画タイトルおよび累計再生数（total_views）のマッピングを取得する。
         """
         if not video_ids:
             return {}
 
-        titles = {}
+        details = {}
         for i in range(0, len(video_ids), 50):
             chunk = video_ids[i:i+50]
             request = self.youtube.videos().list(
-                part="snippet",
+                part="snippet,statistics",
                 id=",".join(chunk)
             )
             response = request.execute()
             for item in response.get("items", []):
-                titles[item["id"]] = item["snippet"]["title"]
-        return titles
+                vid = item["id"]
+                title = item.get("snippet", {}).get("title", "不明な動画")
+                stats = item.get("statistics", {})
+                raw_views = stats.get("viewCount")
+                total_views = int(raw_views) if raw_views is not None and str(raw_views).isdigit() else None
+                details[vid] = {
+                    "title": title,
+                    "total_views": total_views
+                }
+        return details
+
+    def _get_video_titles(self, video_ids):
+        """
+        動画IDリストから動画タイトルのマッピングを取得する（後方互換ラッパー）。
+        """
+        details = self._get_video_details(video_ids)
+        return {vid: d["title"] for vid, d in details.items()}
 
     def get_top_videos(self, start_date_str, end_date_str, max_results=3):
         """
@@ -93,17 +108,21 @@ class YouTubeAnalyticsClient:
         # 高評価数ランキング（likes 降順）
         likes_sorted = sorted(parsed_videos, key=lambda x: x["likes"], reverse=True)[:max_results]
 
-        # タイトルを一括取得するための動画IDを収集
+        # タイトルと累計再生数を一括取得するための動画IDを収集
         unique_video_ids = list(set(
             [v["video_id"] for v in views_sorted] + [v["video_id"] for v in likes_sorted]
         ))
-        titles = self._get_video_titles(unique_video_ids)
+        details = self._get_video_details(unique_video_ids)
 
-        # 各リストにタイトルを適用
+        # 各リストにタイトルと累計再生数を適用
         for v in views_sorted:
-            v["title"] = titles.get(v["video_id"], "不明な動画")
+            d = details.get(v["video_id"], {})
+            v["title"] = d.get("title", "不明な動画")
+            v["total_views"] = d.get("total_views")
         for v in likes_sorted:
-            v["title"] = titles.get(v["video_id"], "不明な動画")
+            d = details.get(v["video_id"], {})
+            v["title"] = d.get("title", "不明な動画")
+            v["total_views"] = d.get("total_views")
 
         return views_sorted, likes_sorted
 
