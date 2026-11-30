@@ -2,7 +2,7 @@ name: Monthly Strategy Report
 
 on:
   schedule:
-    - cron: '43 11 1 * *' # UTC 11:43 on the 1st of every month is JST 20:43
+    - cron: '43 5 1 * *' # UTC 05:43 on the 1st of every month is JST 14:43 (Avoid queue delay & US peak hours)
   workflow_dispatch:
 
 env:

@@ -218,13 +218,19 @@ class GeminiClient:
                     return response.text
                 except Exception as e:
                     last_exception = e
-                    if not _is_retryable_exception(e):
-                        raise e
-
                     err_desc = f"{type(e).__name__}"
                     if hasattr(e, "code") and e.code:
                         err_desc += f" (code: {e.code})"
                     err_desc += f": {e}"
+
+                    if not _is_retryable_exception(e):
+                        if model_idx < len(models) - 1:
+                            next_model = models[model_idx + 1]
+                            print(f"::warning::Non-retryable error on model '{model_name}' ({err_desc}). Immediately switching to fallback model '{next_model}'...")
+                            break
+                        else:
+                            print(f"::warning::Non-retryable error on final model '{model_name}': {err_desc}")
+                            raise e
 
                     # 最終試行（全モデル・全回数終了）の場合は警告を出力してスロー
                     if model_idx == len(models) - 1 and attempt_in_model == max_attempts_per_model - 1:
