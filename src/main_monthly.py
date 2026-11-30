@@ -334,7 +334,8 @@ def main():
             )
         except Exception as e:
             print(f"::warning::Gemini API failed to generate monthly advice: {e}")
-            advice = "🤖 *Gemini AI 月次戦略アドバイス*\n現在Gemini APIが高負荷または一時的な障害のため、AIアドバイスの生成をスキップしましたみゃ。"
+            err_code = f" [{getattr(e, 'code', type(e).__name__)}]"
+            advice = f"🤖 *Gemini AI 月次戦略アドバイス*\n現在Gemini APIが高負荷または一時的な障害のため、AIアドバイスの生成をスキップしましたみゃ。{err_code}"
 
         # 5. Slackへの月次レポート送信
         print("Sending monthly report to Slack...")

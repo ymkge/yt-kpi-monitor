@@ -2,7 +2,7 @@ name: Daily KPI Alert
 
 on:
   schedule:
-    - cron: '13 11 * * *' # UTC 11:13 is JST 20:13
+    - cron: '13 5 * * *' # UTC 05:13 is JST 14:13 (Avoid queue delay & US peak hours)
   workflow_dispatch:
 
 env:
