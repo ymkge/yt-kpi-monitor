@@ -52,6 +52,23 @@ class TestMainWeekly(unittest.TestCase):
         self.assertIn("[いいね2位]", v3_line)
         self.assertIn("CTR: 対象外", v3_line)
 
+    def test_format_weekly_video_rankings_with_total_views(self):
+        """動画ランキングで total_views が存在する場合に累計再生数がプロンプトに反映されること"""
+        top_views = [
+            {"video_id": "v1", "title": "動画A", "views": 729, "total_views": 860, "likes": 3, "impressions": 2000, "ctr": 4.27},
+            {"video_id": "v2", "title": "動画B", "views": 500, "total_views": None, "likes": 2, "impressions": 0, "ctr": 0.0},
+        ]
+        result = format_weekly_video_rankings(top_views_videos=top_views, min_impr=1500)
+        lines = result.strip().split("\n")
+
+        # v1: total_views あり
+        v1_line = [l for l in lines if "動画A" in l][0]
+        self.assertIn("28日再生: +729回 (累計: 860回)", v1_line)
+
+        # v2: total_views なし
+        v2_line = [l for l in lines if "動画B" in l][0]
+        self.assertIn("再生: 500回", v2_line)
+
     def test_format_weekly_video_rankings_empty(self):
         """動画リストが全て空の場合は空文字列を返すこと"""
         self.assertEqual(format_weekly_video_rankings(), "")
