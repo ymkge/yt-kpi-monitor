@@ -85,28 +85,31 @@ class BigQueryClient:
         直近動画のKPIデータをBigQueryに保存する。
         同一日付・同一動画IDの既存レコードがある場合は削除（上書き）する。
         """
+        if not videos_kpis:
+            return
+
         table_id = f"{self.project_id}.{self.dataset_id}.video_kpis"
         now = datetime.now(JST)
         today_str = now.strftime("%Y-%m-%d")
         
         try:
-            # 1. 既存レコードの削除
+            # 1. 既存レコードの一括削除（N+1クエリ防止）
             delete_sql_path = os.path.join("config", "query", "delete_video_kpi.sql")
             with open(delete_sql_path, "r") as f:
                 query_template = f.read()
                 
             query = query_template.replace("{{project_id}}", self.project_id).replace("{{dataset_id}}", self.dataset_id)
             
-            for v_kpi in videos_kpis:
-                print(f"Deleting existing video record for date: {today_str}, video: {v_kpi['video_id']}")
-                job_config = bigquery.QueryJobConfig(
-                    query_parameters=[
-                        bigquery.ScalarQueryParameter("video_id", "STRING", v_kpi["video_id"]),
-                        bigquery.ScalarQueryParameter("today", "DATE", today_str),
-                    ]
-                )
-                query_job = self.client.query(query, job_config=job_config)
-                query_job.result()  # 削除完了を待機
+            video_ids = list(dict.fromkeys(v_kpi["video_id"] for v_kpi in videos_kpis))
+            print(f"Deleting existing video records for date: {today_str} ({len(video_ids)} videos)")
+            job_config = bigquery.QueryJobConfig(
+                query_parameters=[
+                    bigquery.ArrayQueryParameter("video_ids", "STRING", video_ids),
+                    bigquery.ScalarQueryParameter("today", "DATE", today_str),
+                ]
+            )
+            query_job = self.client.query(query, job_config=job_config)
+            query_job.result()  # 削除完了を待機
             
             # 2. 新規データの保存
             rows = []
