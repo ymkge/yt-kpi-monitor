@@ -68,5 +68,30 @@ class TestYouTubeAnalyticsClient(unittest.TestCase):
         self.assertEqual(self.client._get_video_details([]), {})
         self.assertEqual(self.client._get_video_titles([]), {})
 
+    def test_get_traffic_sources_uses_insight_dimension(self):
+        """get_traffic_sources が YouTube Analytics API v2 の insightTrafficSourceType を指定すること"""
+        mock_req = MagicMock()
+        mock_req.execute.return_value = {
+            "rows": [
+                ["YT_SEARCH", 120, 450],
+                ["SUGGESTED", 80, 300],
+            ]
+        }
+        self.mock_analytics.reports().query.return_value = mock_req
+
+        sources = self.client.get_traffic_sources("2026-11-01", "2026-11-30", max_results=5)
+
+        self.mock_analytics.reports().query.assert_called_with(
+            ids="channel==MINE",
+            startDate="2026-11-01",
+            endDate="2026-11-30",
+            metrics="views,estimatedMinutesWatched",
+            dimensions="insightTrafficSourceType",
+            sort="-views",
+            maxResults=5
+        )
+        self.assertEqual(len(sources), 2)
+        self.assertEqual(sources[0], {"source_type": "YT_SEARCH", "views": 120, "watch_time_minutes": 450})
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,15 @@ from src.gemini_client import GeminiClient
 from google.genai.errors import APIError
 
 class TestGeminiClientFallback(unittest.TestCase):
+    @patch("src.gemini_client.genai.Client")
+    def test_client_initializes_with_v1beta_api_version(self, mock_client_cls):
+        """-latest エイリアスが google-genai v3.x でも 404 にならないよう v1beta が明示指定されること"""
+        GeminiClient(api_key="dummy_key")
+        mock_client_cls.assert_called_once()
+        http_options = mock_client_cls.call_args.kwargs.get("http_options")
+        self.assertIsNotNone(http_options)
+        self.assertEqual(http_options.api_version, "v1beta")
+
     @patch.dict(os.environ, {
         "GEMINI_API_KEY": "dummy_key",
         "GEMINI_MODEL": "invalid-primary-model",

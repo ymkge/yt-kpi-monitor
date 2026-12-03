@@ -64,7 +64,10 @@ class GeminiClient:
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
         if not self.api_key:
             raise ValueError("GEMINI_API_KEY is not set.")
-        self.client = genai.Client(api_key=self.api_key)
+        self.client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
         self.knowledge_mgr = KnowledgeManager()
 
     def generate_strategy_advice(self, kpi_summary_text, view_growth=None, current_subscribers=None):
@@ -101,7 +104,6 @@ class GeminiClient:
 # 専門ナレッジ
 {knowledge_text.strip()}
 """
-        return self._generate_with_retry(prompt)
         return self._generate_with_retry(prompt)
 
     def generate_monthly_strategy_advice(self, kpi_summary_text, audience_text, traffic_text, current_subscribers=None):

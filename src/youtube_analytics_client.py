@@ -361,7 +361,7 @@ class YouTubeAnalyticsClient:
             startDate=start_date_str,
             endDate=end_date_str,
             metrics="views,estimatedMinutesWatched",
-            dimensions="trafficSourceType",
+            dimensions="insightTrafficSourceType",
             sort="-views",
             maxResults=max_results
         )
