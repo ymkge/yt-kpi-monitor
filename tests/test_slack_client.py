@@ -421,5 +421,47 @@ class TestSlackClient(unittest.TestCase):
             ctr_att = [a for a in attachments if "CTR Top 3" in a.get("title", "")][0]
             self.assertIn("👁️ +729 (累計 860)", ctr_att["text"])
 
+    def test_send_weekly_report_ctr_fallback_note_and_daily_threshold(self):
+        """週次CTR Top 3でis_ctr_fallback=Trueの場合のみ参考値注記が付き、デイリーは1500基準を維持すること"""
+        # デイリー評価は1500以上で通常評価（参考値にならない）
+        self.assertIn("優秀", self.slack._get_ctr_evaluation(4.5, impressions=1600))
+        self.assertIn("参考値", self.slack._get_ctr_evaluation(4.5, impressions=1400))
+
+        summary_data = {
+            "channel_title": "Test Channel",
+            "start_date": "2026-11-23",
+            "end_date": "2026-11-29",
+            "subscriber_growth": 5,
+            "current_subscribers": 50,
+            "view_growth": 1000,
+            "current_views": 10000,
+            "like_growth": 20,
+            "current_likes": 200,
+            "cvr": 0.5,
+        }
+        top_ctr = [
+            {"title": "通常動画", "views": 500, "impressions": 3200, "ctr": 4.10, "is_ctr_fallback": False},
+            {"title": "補完動画", "views": 200, "impressions": 1800, "ctr": 5.20, "is_ctr_fallback": True},
+        ]
+
+        with patch("requests.post") as mock_post:
+            mock_resp = MagicMock()
+            mock_resp.json.return_value = {"ok": True, "ts": "12345.678"}
+            mock_post.return_value = mock_resp
+            self.slack.bot_token = "xoxb-dummy"
+            self.slack.channel = "C12345"
+
+            self.slack.send_weekly_report(
+                summary_data=summary_data,
+                advice_text="アドバイス",
+                top_ctr_videos=top_ctr
+            )
+
+            thread_payload = mock_post.call_args_list[1][1]["json"]
+            ctr_att = [a for a in thread_payload["attachments"] if "CTR Top 3" in a.get("title", "")][0]
+            lines = ctr_att["text"].split("\n")
+            self.assertNotIn("参考値", lines[0])
+            self.assertIn("(⚪️ 参考値: IMP 3,000未満)", lines[1])
+
 if __name__ == "__main__":
     unittest.main()

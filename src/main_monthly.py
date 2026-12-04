@@ -188,17 +188,23 @@ def main():
                     for dv in detailed_videos:
                         dv["title"] = titles.get(dv["video_id"], "不明な動画")
 
-                    # CTRランキング（インプレッション1,500回以上の動画のみ対象 #68）
+                    # CTRランキング（原則3,000 IMP以上、不足時のみ1,500〜2,999 IMPから補完 #109）
                     try:
                         min_impr = int(os.getenv("CTR_MIN_SAMPLE_IMPRESSIONS", "1500"))
                     except (ValueError, TypeError):
                         min_impr = 1500
 
-                    top_videos_rankings["ctr"] = sorted(
-                        [v for v in detailed_videos if v.get("ctr", 0.0) > 0 and v.get("impressions", 0) >= min_impr],
-                        key=lambda x: x["ctr"],
-                        reverse=True
-                    )[:3]
+                    try:
+                        ranking_min_impr = int(os.getenv("CTR_RANKING_MIN_IMPRESSIONS", "3000"))
+                    except (ValueError, TypeError):
+                        ranking_min_impr = 3000
+
+                    top_videos_rankings["ctr"] = yt_analytics.select_top_ctr_videos(
+                        detailed_videos,
+                        primary_min_impr=ranking_min_impr,
+                        fallback_min_impr=min_impr,
+                        limit=3
+                    )
 
                     # 平均視聴時間ランキング
                     top_videos_rankings["duration"] = sorted(

@@ -57,6 +57,13 @@ class SlackClient:
             return " 🔴 *要改善* (ターゲット層に届いていない)"
 
     @staticmethod
+    def _get_ctr_ranking_min_impressions() -> int:
+        try:
+            return int(os.getenv("CTR_RANKING_MIN_IMPRESSIONS", "3000"))
+        except (ValueError, TypeError):
+            return 3000
+
+    @staticmethod
     def _escape_slack_mrkdwn(text: str) -> str:
         """Slack mrkdwnリンク構文内で壊れないよう特殊文字をエスケープ"""
         if not text:
@@ -656,13 +663,15 @@ class SlackClient:
             })
 
         if top_ctr_videos:
+            ranking_min_impr = self._get_ctr_ranking_min_impressions()
             lines = []
             for video in top_ctr_videos[:3]:
                 title = self._format_compact_title(video.get("title", ""))
                 ctr_val = video.get("ctr", 0.0)
                 impr_val = video.get("impressions", 0)
                 views_text = self._format_video_views(video.get("views", 0), video.get("total_views"))
-                lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,} | {views_text}")
+                fallback_note = f" (⚪️ 参考値: IMP {ranking_min_impr:,}未満)" if video.get("is_ctr_fallback") else ""
+                lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,} | {views_text}{fallback_note}")
             thread_attachments.append({
                 "title": "🎯 CTR Top 3 (直近28日間)",
                 "color": "#1e90ff",
@@ -855,12 +864,14 @@ class SlackClient:
                 })
 
             if top_videos_rankings.get("ctr"):
+                ranking_min_impr = self._get_ctr_ranking_min_impressions()
                 lines = []
                 for v in top_videos_rankings["ctr"][:3]:
                     title = self._format_compact_title(v.get("title", ""))
                     ctr_val = v.get("ctr", 0.0)
                     impr_val = v.get("impressions", 0)
-                    lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,}")
+                    fallback_note = f" (⚪️ 参考値: IMP {ranking_min_impr:,}未満)" if v.get("is_ctr_fallback") else ""
+                    lines.append(f"• 🎬 *{title}*: 🎯 CTR: {ctr_val:.2f}% | 📢 IMP: {impr_val:,}{fallback_note}")
                 thread_attachments.append({
                     "title": "🎯 CTR Top 3（前月）",
                     "color": "#1e90ff",

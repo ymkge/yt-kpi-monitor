@@ -84,5 +84,23 @@ class TestGeminiClientFallback(unittest.TestCase):
         # primaryで2回試行された後、fallbackで1回呼ばれて成功（計3回）
         self.assertEqual(mock_client.models.generate_content.call_count, 3)
 
+    @patch("src.gemini_client.genai.Client")
+    def test_strategy_advice_prompts_include_3000_impressions_threshold(self, mock_client_cls):
+        """週次・月次プロンプト内のCTR参考値基準がデフォルト3,000回未満になっていること"""
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+        mock_resp = MagicMock()
+        mock_resp.text = "アドバイス"
+        mock_client.models.generate_content.return_value = mock_resp
+
+        gc = GeminiClient(api_key="dummy_key")
+        gc.generate_strategy_advice("KPI", view_growth=2000, current_subscribers=200)
+        weekly_prompt = mock_client.models.generate_content.call_args.kwargs["contents"]
+        self.assertIn("インプレッション3,000回未満", weekly_prompt)
+
+        gc.generate_monthly_strategy_advice("KPI", "AUD", "TRAF", current_subscribers=200)
+        monthly_prompt = mock_client.models.generate_content.call_args.kwargs["contents"]
+        self.assertIn("インプレッション数が3,000回未満", monthly_prompt)
+
 if __name__ == "__main__":
     unittest.main()

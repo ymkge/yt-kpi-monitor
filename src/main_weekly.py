@@ -10,7 +10,7 @@ from src.slack_client import SlackClient
 
 load_dotenv()
 
-def format_weekly_video_rankings(top_views_videos=None, top_likes_videos=None, top_ctr_videos=None, min_impr=1500) -> str:
+def format_weekly_video_rankings(top_views_videos=None, top_likes_videos=None, top_ctr_videos=None, min_impr=3000, fallback_min_impr=1500) -> str:
     """
     動画パフォーマンスランキングの各リストを重複排除し、1行パイプ区切りテキストに整形する。
     """
@@ -53,6 +53,8 @@ def format_weekly_video_rankings(top_views_videos=None, top_likes_videos=None, t
         ctr = v["ctr"]
         if impr >= min_impr and ctr > 0:
             ctr_text = f"CTR: {ctr:.2f}% (imp: {impr:,}回)"
+        elif fallback_min_impr < min_impr and fallback_min_impr <= impr < min_impr and ctr > 0:
+            ctr_text = f"CTR: {ctr:.2f}% (imp: {impr:,}回・参考値)"
         else:
             ctr_text = "CTR: 対象外"
         ranks_text = " ".join([f"[{r}]" for r in v["ranks"]])
@@ -102,6 +104,11 @@ def main():
             min_impr = int(os.getenv("CTR_MIN_SAMPLE_IMPRESSIONS", "1500"))
         except (ValueError, TypeError):
             min_impr = 1500
+
+        try:
+            ranking_min_impr = int(os.getenv("CTR_RANKING_MIN_IMPRESSIONS", "3000"))
+        except (ValueError, TypeError):
+            ranking_min_impr = 3000
 
         oauth_client_id = os.getenv("YOUTUBE_OAUTH_CLIENT_ID")
         oauth_client_secret = os.getenv("YOUTUBE_OAUTH_CLIENT_SECRET")
@@ -159,12 +166,13 @@ def main():
                             v["ctr"] = v_ctr.get("ctr", 0.0)
                             v["impressions"] = v_ctr.get("impressions", 0)
 
-                        # CTRでソートして上位3件を抽出（インプレッション1,500回以上の動画のみ対象 #68）
-                        top_ctr_videos = sorted(
-                            [v for v in ctr_candidate_videos if v.get("ctr", 0.0) > 0 and v.get("impressions", 0) >= min_impr],
-                            key=lambda x: x["ctr"],
-                            reverse=True
-                        )[:3]
+                        # CTRでソートして上位3件を抽出（原則3,000 IMP以上、不足時のみ1,500〜2,999 IMPから補完 #109）
+                        top_ctr_videos = yt_analytics.select_top_ctr_videos(
+                            ctr_candidate_videos,
+                            primary_min_impr=ranking_min_impr,
+                            fallback_min_impr=min_impr,
+                            limit=3
+                        )
                     except Exception as ctr_err:
                         print(f"::warning::Failed to fetch CTR data: {ctr_err}")
                         # フォールバック処理
@@ -206,7 +214,8 @@ def main():
             top_views_videos=top_views_videos,
             top_likes_videos=top_likes_videos,
             top_ctr_videos=top_ctr_videos,
-            min_impr=min_impr
+            min_impr=ranking_min_impr,
+            fallback_min_impr=min_impr
         )
         if rankings_text:
             kpi_summary_text += "\n" + rankings_text
