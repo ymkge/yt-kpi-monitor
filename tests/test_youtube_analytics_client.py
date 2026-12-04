@@ -93,5 +93,40 @@ class TestYouTubeAnalyticsClient(unittest.TestCase):
         self.assertEqual(len(sources), 2)
         self.assertEqual(sources[0], {"source_type": "YT_SEARCH", "views": 120, "watch_time_minutes": 450})
 
+    def test_select_top_ctr_videos_primary_and_fallback(self):
+        """select_top_ctr_videos が3,000以上を優先し、不足分を1,500〜2,999で補完し、元データを破壊しないこと"""
+        candidates = [
+            {"video_id": "v1", "title": "高IMP動画", "impressions": 4500, "ctr": 4.0},
+            {"video_id": "v2", "title": "補完高CTR", "impressions": 2000, "ctr": 6.5},
+            {"video_id": "v3", "title": "補完中CTR", "impressions": 1500, "ctr": 5.0},
+            {"video_id": "v4", "title": "足切り未満", "impressions": 1499, "ctr": 9.0},
+            {"video_id": "v5", "title": "None値動画", "impressions": None, "ctr": None},
+            {"video_id": "v1", "title": "重複動画", "impressions": 4500, "ctr": 4.0},
+        ]
+        selected = YouTubeAnalyticsClient.select_top_ctr_videos(
+            candidates, primary_min_impr=3000, fallback_min_impr=1500, limit=3
+        )
+
+        self.assertEqual([v["video_id"] for v in selected], ["v1", "v2", "v3"])
+        self.assertFalse(selected[0]["is_ctr_fallback"])
+        self.assertTrue(selected[1]["is_ctr_fallback"])
+        self.assertTrue(selected[2]["is_ctr_fallback"])
+        # 元辞書が汚染されていないこと
+        self.assertNotIn("is_ctr_fallback", candidates[0])
+
+    def test_select_top_ctr_videos_all_primary(self):
+        """3,000以上の動画が3件以上ある場合は補完せず3,000以上のみでTop3が構成されること"""
+        candidates = [
+            {"video_id": "p1", "impressions": 3000, "ctr": 3.5},
+            {"video_id": "p2", "impressions": 5000, "ctr": 4.2},
+            {"video_id": "p3", "impressions": 3200, "ctr": 3.8},
+            {"video_id": "f1", "impressions": 2500, "ctr": 8.0},
+        ]
+        selected = YouTubeAnalyticsClient.select_top_ctr_videos(
+            candidates, primary_min_impr=3000, fallback_min_impr=1500, limit=3
+        )
+        self.assertEqual([v["video_id"] for v in selected], ["p2", "p3", "p1"])
+        self.assertTrue(all(not v["is_ctr_fallback"] for v in selected))
+
 if __name__ == "__main__":
     unittest.main()

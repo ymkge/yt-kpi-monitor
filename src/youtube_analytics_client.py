@@ -426,3 +426,50 @@ class YouTubeAnalyticsClient:
             }
         return sub_views
 
+    @staticmethod
+    def select_top_ctr_videos(candidates, primary_min_impr=3000, fallback_min_impr=1500, limit=3):
+        """
+        CTR Top N 動画を選出する（二段階フォールバック方式）。
+        1. impressions >= primary_min_impr の動画から CTR 降順で最大 limit 件を選出（is_ctr_fallback=False）。
+        2. limit 件に満たない場合、fallback_min_impr <= impressions < primary_min_impr から不足分を補完（is_ctr_fallback=True）。
+        """
+        if not candidates or limit <= 0:
+            return []
+
+        selected = []
+        seen_ids = set()
+
+        def _append_sorted(filtered_items, is_fallback):
+            sorted_items = sorted(
+                filtered_items,
+                key=lambda x: (x.get("ctr") or 0.0),
+                reverse=True
+            )
+            for item in sorted_items:
+                if len(selected) >= limit:
+                    break
+                vid = item.get("video_id")
+                if vid and vid in seen_ids:
+                    continue
+                if vid:
+                    seen_ids.add(vid)
+                copied = dict(item)
+                copied["is_ctr_fallback"] = is_fallback
+                selected.append(copied)
+
+        primary_candidates = [
+            v for v in candidates
+            if (v.get("ctr") or 0.0) > 0 and (v.get("impressions") or 0) >= primary_min_impr
+        ]
+        _append_sorted(primary_candidates, is_fallback=False)
+
+        if len(selected) < limit and fallback_min_impr < primary_min_impr:
+            fallback_candidates = [
+                v for v in candidates
+                if (v.get("ctr") or 0.0) > 0
+                and fallback_min_impr <= (v.get("impressions") or 0) < primary_min_impr
+            ]
+            _append_sorted(fallback_candidates, is_fallback=True)
+
+        return selected
+

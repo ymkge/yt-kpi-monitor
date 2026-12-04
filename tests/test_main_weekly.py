@@ -69,6 +69,25 @@ class TestMainWeekly(unittest.TestCase):
         v2_line = [l for l in lines if "動画B" in l][0]
         self.assertIn("再生: 500回", v2_line)
 
+    def test_format_weekly_video_rankings_fallback_reference_label(self):
+        """3,000未満・1,500以上の動画がデフォルト閾値で参考値として表記されること"""
+        top_views = [
+            {"video_id": "v1", "title": "拡散動画", "views": 1000, "likes": 10, "impressions": 3500, "ctr": 4.2},
+            {"video_id": "v2", "title": "補完動画", "views": 400, "likes": 5, "impressions": 1800, "ctr": 5.1},
+            {"video_id": "v3", "title": "対象外動画", "views": 100, "likes": 1, "impressions": 1200, "ctr": 6.0},
+        ]
+        result = format_weekly_video_rankings(top_views_videos=top_views)
+        lines = result.strip().split("\n")
+
+        v1_line = [l for l in lines if "拡散動画" in l][0]
+        v2_line = [l for l in lines if "補完動画" in l][0]
+        v3_line = [l for l in lines if "対象外動画" in l][0]
+
+        self.assertIn("CTR: 4.20% (imp: 3,500回)", v1_line)
+        self.assertNotIn("参考値", v1_line)
+        self.assertIn("CTR: 5.10% (imp: 1,800回・参考値)", v2_line)
+        self.assertIn("CTR: 対象外", v3_line)
+
     def test_format_weekly_video_rankings_empty(self):
         """動画リストが全て空の場合は空文字列を返すこと"""
         self.assertEqual(format_weekly_video_rankings(), "")

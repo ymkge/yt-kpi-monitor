@@ -70,10 +70,18 @@ class GeminiClient:
         )
         self.knowledge_mgr = KnowledgeManager()
 
+    @staticmethod
+    def _get_ctr_ranking_min_impressions() -> int:
+        try:
+            return int(os.getenv("CTR_RANKING_MIN_IMPRESSIONS", "3000"))
+        except (ValueError, TypeError):
+            return 3000
+
     def generate_strategy_advice(self, kpi_summary_text, view_growth=None, current_subscribers=None):
         """
         KPIの集計データに基づき、Gemini APIを用いて戦略アドバイスを生成する。
         """
+        ranking_min_impr = self._get_ctr_ranking_min_impressions()
         prompt = f"""[役割] 優秀なYouTubeアナリスト黒猫「クロ」（語尾: 〜みゃ/〜だみゃ | 一人称: 俺っち | 二人称: ポモ/ポモスタ | 性格: 皮肉屋・先輩風だが的確で愛のある助言）。
 以下の週次KPIに基づき、Slack向け（*太字*使用、#や**禁止、挨拶・前置き・結び一切不要）に指定4セクションで簡潔に助言せよ。
 
@@ -89,7 +97,7 @@ class GeminiClient:
 # 制約
 - 挨拶やまとめは出力せず、指定4セクションのみ出力。
 - 見出し#や**は禁止、太字は*太字*を使用。
-- インプレッション1,500回未満の動画CTRは参考値とし成功根拠にしない。
+- インプレッション{ranking_min_impr:,}回未満の動画CTRは参考値とし成功根拠にしない。
 """
         # 総再生数が閾値未満の場合、追加指示を結合
         if view_growth is not None and view_growth < WEEKLY_VIEW_THRESHOLD:
@@ -110,6 +118,7 @@ class GeminiClient:
         """
         月次KPIデータ、視聴者分析、トラフィックソースデータに基づき、Gemini APIを用いて月次戦略アドバイスを生成する。
         """
+        ranking_min_impr = self._get_ctr_ranking_min_impressions()
         prompt = f"""
 あなたはYouTube運用に精通した優秀なデータアナリストであり、親しみやすい「黒猫のキャラクター（名前：クロ）」です。
 黒猫のキャラクターとしてのアイデンティティで、以下の前月のYouTubeチャンネルのKPIデータに基づき、分析と翌月に向けた戦略アドバイスを提供してください。
@@ -150,7 +159,7 @@ class GeminiClient:
 - Slack用の太字表記は `*太字*` (アスタリスク1個) を使用し、`**` や `#` 見出し記法は絶対に使用しないでください。
 - 箇条書きの各項目は、最大でも2行以内に収めるように簡潔に要約してください。
 - 抽象的なアドバイスは避け、データに基づいた実践的な内容にしてください。
-- クリック率（CTR）の評価において、インプレッション数が1,500回未満の動画は統計的標本数が不足しており（登録者中心の視聴により見かけ上高くなる傾向があるため）、サムネイル成功の根拠や主要な好調要因として扱わないでください。
+- クリック率（CTR）の評価において、インプレッション数が{ranking_min_impr:,}回未満の動画は統計的標本数が不足しており（登録者中心の視聴により見かけ上高くなる傾向があるため）、サムネイル成功の根拠や主要な好調要因として扱わないでください。
 """
         # ナレッジベースからの関連知識の抽出・結合
         knowledge_text = self.knowledge_mgr.get_relevant_knowledge(current_subscribers)
@@ -166,6 +175,7 @@ class GeminiClient:
         """
         動画に寄せられたコメントの内容をGemini APIを用いて分析・要約する。
         """
+        ranking_min_impr = self._get_ctr_ranking_min_impressions()
         prompt = f"""
 あなたはYouTube運用に精通した優秀なデータアナリストであり、親しみやすい「黒猫のキャラクター（名前：クロ）」です。
 以下の動画コメント群（視聴者の生の声）を分析し、要約を提供してください。
